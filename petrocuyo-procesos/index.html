@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VÖRNTEC — Detección de Anomalías en Operaciones</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --blue: #2F488E;
+  --blue-dark: #1a2a56;
+  --blue-mid: #243970;
+  --white: #fff;
+  --w80: rgba(255,255,255,0.8);
+  --w60: rgba(255,255,255,0.6);
+  --w30: rgba(255,255,255,0.3);
+  --w15: rgba(255,255,255,0.15);
+  --w08: rgba(255,255,255,0.08);
+  --w04: rgba(255,255,255,0.04);
+  --mono: 'JetBrains Mono', monospace;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-snap-type:y mandatory; overflow-y:scroll; height:100%; }
+body { font-family:var(--mono); background:var(--blue-dark); color:var(--white); height:100%; }
+
+.section {
+  scroll-snap-align:start; min-height:100vh; width:100%;
+  display:flex; flex-direction:column; justify-content:center;
+  position:relative; overflow:hidden; padding:60px 7vw;
+}
+.section::before {
+  content:''; position:absolute; inset:0;
+  background-image: linear-gradient(rgba(255,255,255,0.018) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,0.018) 1px,transparent 1px);
+  background-size:44px 44px; pointer-events:none; z-index:0;
+}
+.section > * { position:relative; z-index:1; }
+
+/* NAV DOTS */
+.nav-dots { position:fixed; right:28px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:10px; z-index:1000; }
+.nav-dot { width:6px; height:6px; background:var(--w30); border-radius:50%; cursor:pointer; transition:all 0.3s; }
+.nav-dot.active { background:var(--white); transform:scale(1.5); }
+
+/* TYPOGRAPHY */
+.sec-counter { font-size:10px; font-weight:600; letter-spacing:0.18em; color:var(--w60); text-transform:uppercase; margin-bottom:14px; }
+h2 { font-size:clamp(20px,3vw,34px); font-weight:700; line-height:1.15; color:var(--white); margin-bottom:10px; }
+h3 { font-size:13px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:var(--w60); margin-bottom:14px; }
+p { font-size:14px; line-height:1.85; color:var(--w80); }
+
+/* SECTION COLORS */
+#s1  { background:var(--blue); }
+#s2  { background:var(--blue-mid); }
+#s3  { background:var(--blue); }
+#s4  { background:var(--blue-mid); }
+#s5  { background:var(--blue); }
+#s6  { background:var(--blue-mid); }
+#s7  { background:var(--blue); }
+#s8  { background:var(--blue-mid); }
+#s9  { background:var(--blue); }
+#s10 { background:var(--blue-mid); }
+
+/* GRIDS */
+.two-col { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:center; }
+.two-col-start { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:start; }
+.three-col { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+
+/* HERO */
+.hero-eyebrow { display:flex; align-items:center; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+.hero-badge { font-size:9px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; background:var(--w15); border:1px solid var(--w30); padding:5px 14px; color:var(--w80); }
+.hero-divider { width:24px; height:1px; background:var(--w30); }
+.hero-title { font-size:clamp(22px,3.5vw,44px); font-weight:700; line-height:1.1; color:var(--white); margin-bottom:16px; letter-spacing:-0.01em; }
+.hero-title em { font-style:normal; color:var(--w60); }
+.hero-sub { font-size:14px; line-height:1.8; color:var(--w60); margin-bottom:24px; max-width:520px; }
+.hero-pills { display:flex; flex-wrap:wrap; gap:8px; }
+.pill { font-size:10px; font-weight:600; letter-spacing:0.06em; border:1px solid rgba(255,255,255,0.2); padding:6px 14px; color:var(--w80); }
+
+/* CARDS */
+.card { background:var(--w08); border:1px solid var(--w15); padding:20px; transition:background 0.35s, border-color 0.35s, transform 0.35s; }
+.card:hover { background:var(--w15); border-color:var(--w30); }
+.card-label { font-size:9px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--w60); margin-bottom:8px; }
+.card-title { font-size:14px; font-weight:600; color:var(--white); margin-bottom:6px; line-height:1.4; }
+.card-desc { font-size:12px; color:var(--w60); line-height:1.6; }
+.card-big { font-size:32px; font-weight:700; color:var(--white); line-height:1; margin-bottom:4px; }
+
+/* FLOW */
+.flow-diagram { display:flex; flex-direction:column; }
+.flow-node { display:flex; align-items:center; gap:14px; padding:14px 16px; background:var(--w08); border:1px solid var(--w15); transition:background 0.35s, border-color 0.35s, transform 0.35s; }
+.flow-node:hover { background:var(--w15); border-color:var(--w30); transform:translateX(3px); }
+.flow-node.output { background:var(--w15); border-color:var(--w60); }
+.flow-node-num { width:28px; height:28px; border:1px solid var(--w30); display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; flex-shrink:0; color:var(--w60); }
+.flow-node.output .flow-node-num { border-color:var(--white); color:var(--white); }
+.flow-node-label { font-size:12px; font-weight:600; color:var(--white); margin-bottom:2px; }
+.flow-node-sub { font-size:10px; color:var(--w60); }
+.flow-connector { width:1px; height:14px; background:var(--w30); margin-left:28px; }
+
+/* STAT BLOCKS */
+.stat-block { border:1px solid var(--w15); padding:22px; position:relative; overflow:hidden; margin-bottom:12px; transition:background 0.35s, border-color 0.35s; }
+.stat-block::after { content:''; position:absolute; top:0; left:0; width:3px; height:100%; background:var(--white); }
+.stat-block:hover { background:var(--w05,rgba(255,255,255,0.05)); border-color:var(--w30); }
+.stat-number { font-size:38px; font-weight:700; color:var(--white); line-height:1; margin-bottom:4px; }
+.stat-label { font-size:11px; color:var(--w60); letter-spacing:0.08em; text-transform:uppercase; line-height:1.5; }
+
+/* DISCLAIMER */
+.disclaimer { background:var(--w08); border-left:3px solid var(--white); padding:16px 20px; font-size:12px; line-height:1.7; color:var(--w80); transition:background 0.35s, border-color 0.35s; }
+.disclaimer:hover { background:var(--w04,rgba(255,255,255,0.04)); border-left-color:rgba(255,255,255,0.7); }
+.disclaimer strong { color:var(--white); }
+
+/* TABLE */
+.data-table { width:100%; border-collapse:collapse; font-size:11px; }
+.data-table th { padding:8px 10px; text-align:right; border-bottom:1px solid rgba(255,255,255,0.2); color:var(--w60); font-weight:600; letter-spacing:0.04em; white-space:nowrap; }
+.data-table th:first-child { text-align:left; }
+.data-table td { padding:7px 10px; border-bottom:1px solid rgba(255,255,255,0.06); text-align:right; color:var(--white); }
+.data-table td:first-child { text-align:left; color:var(--w60); font-weight:600; }
+.data-table tr.alt { background:rgba(255,255,255,0.03); }
+.data-table tr.highlight td { color:rgba(239,68,68,0.9); font-weight:700; }
+.data-table tr.highlight td:first-child { color:rgba(239,68,68,0.9); }
+.data-note { margin-top:12px; background:rgba(255,255,255,0.05); border-left:3px solid rgba(255,255,255,0.3); padding:12px 16px; font-size:12px; color:var(--w80); line-height:1.6; }
+.data-note strong { color:var(--white); }
+
+/* CASE STUDY */
+.case-card { background:var(--w08); border:1px solid var(--w15); padding:24px; transition:background 0.35s, border-color 0.35s; }
+.case-card:hover { background:var(--w15); border-color:var(--w30); }
+.case-tag { font-size:9px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--w60); margin-bottom:12px; }
+.case-title { font-size:15px; font-weight:700; color:var(--white); margin-bottom:8px; line-height:1.3; }
+.case-desc { font-size:12px; color:var(--w60); line-height:1.6; margin-bottom:14px; }
+.case-metrics { display:flex; gap:16px; flex-wrap:wrap; }
+.case-metric { }
+.case-metric-num { font-size:20px; font-weight:700; color:var(--white); line-height:1; }
+.case-metric-label { font-size:9px; color:var(--w60); text-transform:uppercase; letter-spacing:0.08em; margin-top:2px; }
+
+/* DIFF TABLE */
+.diff-row { display:flex; gap:0; border-bottom:1px solid var(--w08); }
+.diff-row:last-child { border-bottom:none; }
+.diff-cell { flex:1; padding:12px 16px; font-size:12px; line-height:1.5; }
+.diff-cell:first-child { color:var(--w60); border-right:1px solid var(--w08); }
+.diff-cell.vorntec { color:var(--white); font-weight:500; }
+.diff-header .diff-cell { font-size:9px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--w60); padding:8px 16px; border-bottom:1px solid var(--w15); }
+
+/* PILOT */
+.pilot-kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:20px; }
+.kpi { background:var(--w08); border:1px solid var(--w15); padding:18px 14px; text-align:center; transition:background 0.35s, border-color 0.35s, transform 0.35s; }
+.kpi:hover { background:var(--w15); border-color:var(--w30); transform:translateY(-2px); }
+.kpi-num { font-size:28px; font-weight:700; color:var(--white); line-height:1; margin-bottom:4px; }
+.kpi-label { font-size:9px; color:var(--w60); letter-spacing:0.08em; text-transform:uppercase; line-height:1.5; }
+.contrib-block { border:1px solid var(--w15); padding:18px; transition:background 0.35s, border-color 0.35s; }
+.contrib-block:hover { background:var(--w04,rgba(255,255,255,0.04)); border-color:var(--w30); }
+.cb-header { font-size:9px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--w60); margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--w15); }
+.cb-item { display:flex; gap:8px; align-items:flex-start; margin-bottom:8px; font-size:12px; color:var(--w80); line-height:1.5; }
+.cb-item:last-child { margin-bottom:0; }
+.cb-bullet { color:var(--w30); flex-shrink:0; }
+
+/* STEPS */
+.step-item { display:flex; gap:20px; padding:16px 0; border-bottom:1px solid var(--w08); align-items:flex-start; transition:background 0.2s, padding-left 0.2s; border-radius:2px; }
+.step-item:last-child { border-bottom:none; }
+.step-item:hover { background:var(--w04,rgba(255,255,255,0.04)); padding-left:8px; }
+.step-num { font-size:26px; font-weight:700; color:var(--w30); line-height:1; width:28px; flex-shrink:0; padding-top:2px; }
+.step-title { font-size:13px; font-weight:600; color:var(--white); margin-bottom:4px; }
+.step-desc { font-size:12px; color:var(--w60); line-height:1.6; }
+
+/* FAQ */
+.faq-item { padding:16px 0; border-bottom:1px solid var(--w08); transition:background 0.2s, padding-left 0.2s; border-radius:2px; }
+.faq-item:last-child { border-bottom:none; }
+.faq-item:hover { background:var(--w04,rgba(255,255,255,0.04)); padding-left:8px; }
+.faq-q { font-size:10px; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--w60); margin-bottom:6px; }
+.faq-a { font-size:12px; color:var(--w80); line-height:1.7; }
+
+/* CTA */
+.cta-headline { font-size:clamp(20px,3vw,36px); font-weight:700; line-height:1.1; color:var(--white); margin-bottom:14px; }
+.cta-sub { font-size:13px; color:var(--w60); line-height:1.8; margin-bottom:20px; }
+.cta-opt { display:flex; gap:12px; align-items:center; padding:12px 16px; border:1px solid var(--w15); background:var(--w08); font-size:12px; color:var(--w80); margin-bottom:8px; transition:background 0.35s, border-color 0.35s, transform 0.35s; }
+.cta-opt:hover { background:var(--w15); border-color:var(--w30); transform:translateX(3px); }
+.cta-opt-icon { width:26px; height:26px; border:1px solid var(--w30); display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0; }
+.cred-item { display:flex; gap:14px; align-items:center; background:var(--w08); border:1px solid var(--w15); padding:12px 16px; margin-bottom:8px; transition:background 0.35s, border-color 0.35s, transform 0.35s; }
+.cred-item:hover { background:var(--w15); border-color:var(--w30); transform:translateX(3px); }
+.cred-item:last-child { margin-bottom:0; }
+.cred-icon { width:32px; height:32px; border:1px solid var(--w30); display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
+.cred-label { font-size:9px; color:var(--w60); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:2px; }
+.cred-val { font-size:12px; font-weight:600; color:var(--white); }
+.cta-footer { border-top:1px solid var(--w15); padding-top:16px; display:flex; justify-content:space-between; align-items:center; margin-top:4px; }
+.cf-logo { font-size:12px; font-weight:700; letter-spacing:0.08em; }
+.cf-url { font-size:11px; color:var(--w60); }
+
+/* FADE IN */
+.fade-in { opacity:0; transform:translateY(16px); transition:opacity 0.7s ease, transform 0.7s ease; }
+.fade-in.delay-1 { transition-delay:0.1s; }
+.fade-in.delay-2 { transition-delay:0.2s; }
+.fade-in.delay-3 { transition-delay:0.3s; }
+.fade-in.delay-4 { transition-delay:0.4s; }
+.fade-in.delay-5 { transition-delay:0.5s; }
+.fade-in.visible { opacity:1; transform:translateY(0); }
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  .section { padding:48px 20px; justify-content:flex-start; padding-top:52px; }
+  .nav-dots { right:12px; }
+  .nav-dot { width:5px; height:5px; }
+  .two-col, .two-col-start, .three-col { grid-template-columns:1fr; gap:24px; }
+  h2 { font-size:20px; }
+  .pilot-kpis { grid-template-columns:repeat(3,1fr); gap:8px; }
+  .kpi-num { font-size:22px; }
+}
+</style>
+</head>
+<body>
+<nav class="nav-dots" id="navDots"></nav>
+
+<!-- ═══ S1: HERO ═══ -->
+<section class="section" id="s1">
+  <div class="two-col">
+    <div>
+      <div class="hero-eyebrow">
+        <div class="hero-badge">Petrocuyo × VÖRNTEC</div>
+        <div class="hero-divider"></div>
+        <div class="hero-badge">Equipos de Procesos</div>
+      </div>
+      <div class="hero-title">Detección de anomalías<br>en datos operacionales<br><em>que ya tienen.</em></div>
+      <p class="hero-sub">Los activos industriales generan datos continuamente. Cuando algo falla, la firma aparece primero en esos datos — antes de que el operador lo note. Desarrollamos un sistema que detecta esas firmas usando únicamente los datos SCADA existentes.</p>
+      <div class="hero-pills">
+        <div class="pill">Zero Hardware</div>
+        <div class="pill">Physics-Informed AI</div>
+        <div class="pill">3 Datasets Validados</div>
+        <div class="pill">Agnóstico al dominio</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="card"><div class="card-label">Qué detecta</div><div class="card-title">Anomalías operacionales en tiempo continuo</div><div class="card-desc">El sistema aprende el comportamiento normal de la instalación y alerta cuando algo se desvía — sin importar el tipo de industria.</div></div>
+      <div class="card"><div class="card-label">Cómo funciona</div><div class="card-title">3 capas en cascada sobre datos SCADA</div><div class="card-desc">Filtro estadístico → Modelo no supervisado → Clasificación supervisada. Cada capa agrega precisión sin sacrificar recall.</div></div>
+      <div class="card"><div class="card-label">Validado en</div><div class="card-title">Oil & Gas, Eólica y Redes de Agua</div><div class="card-desc">El mismo pipeline funcionó en tres dominios sin cambiar la arquitectura. La metodología es transferible.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ S2: CÓMO FUNCIONA ═══ -->
+<section class="section" id="s2">
+  <div class="two-col">
+    <div>
+      <div class="sec-counter">02 / 10 — Sistema</div>
+      <h2>Cómo funciona el sistema</h2>
+      <p style="font-size:13px;color:var(--w60);margin:8px 0 24px">El sistema no evalúa valores aislados — evalúa comportamientos. Construye automáticamente deltas entre sensores, derivadas temporales y ratios: los mismos indicadores que mira un operador experimentado.</p>
+      <div style="background:var(--w08);border-left:3px solid var(--w30);padding:14px 18px;font-size:12px;color:var(--w80);line-height:1.7;margin-bottom:16px">
+        <strong style="color:var(--white)">Agnóstico al dominio.</strong> El sistema no necesita saber de qué industria se trata. Si los activos tienen sensores SCADA, el pipeline funciona. La diferencia entre dominios está en la interpretación, no en la detección.
+      </div>
+      <div style="background:var(--w08);border-left:3px solid var(--w30);padding:14px 18px;font-size:12px;color:var(--w80);line-height:1.7">
+        <strong style="color:var(--white)">Sin datos de fallas históricos.</strong> Los modelos no supervisados se calibran únicamente con datos de operación normal. Solo se necesita historial de funcionamiento correcto.
+      </div>
+    </div>
+    <div class="flow-diagram">
+      <div class="flow-node"><div class="flow-node-num">IN</div><div><div class="flow-node-label">Datos SCADA existentes</div><div class="flow-node-sub">Presiones · Temperaturas · Caudales · Estados de válvulas</div></div></div>
+      <div class="flow-connector"></div>
+      <div class="flow-node"><div class="flow-node-num">L1</div><div><div class="flow-node-label">Filtro Estadístico Baseline</div><div class="flow-node-sub">Z-score · Persistencia · Constraints físicos · Descarta normalidad</div></div></div>
+      <div class="flow-connector"></div>
+      <div class="flow-node"><div class="flow-node-num">L2</div><div><div class="flow-node-label">Modelo No Supervisado</div><div class="flow-node-sub">Isolation Forest · entrenado solo con operación normal</div></div></div>
+      <div class="flow-connector"></div>
+      <div class="flow-node"><div class="flow-node-num">L3</div><div><div class="flow-node-label">Clasificación Supervisada</div><div class="flow-node-sub">Opcional si hay datos etiquetados · clasifica tipo de evento</div></div></div>
+      <div class="flow-connector"></div>
+      <div class="flow-node output"><div class="flow-node-num">↑</div><div><div class="flow-node-label">Alerta escalonada al operador</div><div class="flow-node-sub">Niveles ALTA / MEDIA / BAJA · con histéresis · sin titilación</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ S3: EJEMPLO TÉCNICO ═══ -->
+<section class="section" id="s3">
+  <div class="sec-counter">03 / 10 — Validación</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start;margin-bottom:24px">
+    <div>
+      <h2>Lo que validamos hasta ahora</h2>
+      <p style="font-size:13px;color:var(--w60);margin-top:8px">Dataset público Petrobras 3W — datos abiertos, metodología reproducible</p>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px">
+    <div class="card" style="text-align:center"><div class="card-big">72%</div><div class="card-label">Precisión en detección</div></div>
+    <div class="card" style="text-align:center"><div class="card-big">2.228</div><div class="card-label">Eventos operativos</div></div>
+    <div class="card" style="text-align:center"><div class="card-big">27</div><div class="card-label">Variables físicas</div></div>
+    <div class="card" style="text-align:center"><div class="card-big">9</div><div class="card-label">Tipos de anomalías</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start">
+    <div>
+      <h3 style="margin-bottom:12px">Ejemplo de entrada — ventana de 5 muestras (1 minuto c/u)</h3>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:11px">
+          <thead>
+            <tr>
+              <th style="padding:8px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.5);font-weight:600;white-space:nowrap">t</th>
+              <th style="padding:8px 10px;text-align:right;border-bottom:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.5);font-weight:600;white-space:nowrap">P. fondo (bar)</th>
+              <th style="padding:8px 10px;text-align:right;border-bottom:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.5);font-weight:600;white-space:nowrap">P. cabeza (bar)</th>
+              <th style="padding:8px 10px;text-align:right;border-bottom:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.5);font-weight:600;white-space:nowrap">Temp. (°C)</th>
+              <th style="padding:8px 10px;text-align:right;border-bottom:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.5);font-weight:600;white-space:nowrap">Gas lift (Mm³/d)</th>
+              <th style="padding:8px 10px;text-align:right;border-bottom:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.5);font-weight:600;white-space:nowrap">ΔP (bar)</th>
+              <th style="padding:8px 10px;text-align:right;border-bottom:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.5);font-weight:600;white-space:nowrap">Var. P/min</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background:rgba(255,255,255,0.03)">
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);color:rgba(255,255,255,0.6);font-weight:600">t₁</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">285.3</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">73.2</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">62.1</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">12.4</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">212.1</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:rgba(255,255,255,0.4)">—</td>
+            </tr>
+            <tr>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);color:rgba(255,255,255,0.6);font-weight:600">t₂</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">283.7</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">73.1</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">62.1</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">12.4</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">210.6</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:rgba(234,179,8,0.8)">-1.6</td>
+            </tr>
+            <tr style="background:rgba(255,255,255,0.03)">
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);color:rgba(255,255,255,0.6);font-weight:600">t₃</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">282.1</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">73.1</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">62.0</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">12.3</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">209.0</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:rgba(234,179,8,0.8)">-1.6</td>
+            </tr>
+            <tr>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);color:rgba(255,255,255,0.6);font-weight:600">t₄</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">280.4</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">73.0</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">62.0</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">12.3</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:var(--white)">207.4</td>
+              <td style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;color:rgba(234,179,8,0.9)">-1.7</td>
+            </tr>
+            <tr style="background:rgba(255,255,255,0.03)">
+              <td style="padding:8px 10px;color:rgba(255,255,255,0.6);font-weight:600">t₅</td>
+              <td style="padding:8px 10px;text-align:right;color:var(--white)">278.6</td>
+              <td style="padding:8px 10px;text-align:right;color:var(--white)">72.9</td>
+              <td style="padding:8px 10px;text-align:right;color:var(--white)">61.9</td>
+              <td style="padding:8px 10px;text-align:right;color:var(--white)">12.2</td>
+              <td style="padding:8px 10px;text-align:right;color:var(--white)">205.7</td>
+              <td style="padding:8px 10px;text-align:right;color:rgba(239,68,68,0.9);font-weight:600">-1.8</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:14px;background:rgba(234,179,8,0.06);border-left:3px solid rgba(234,179,8,0.5);padding:12px 16px;font-size:12px;color:rgba(255,255,255,0.8);line-height:1.7">
+        Ningún valor individual cruza el P95 — la presión de fondo sigue siendo "normal" en cada muestra aislada. Lo que dispara el sistema es la <strong style="color:rgba(255,255,255,0.95)">persistencia</strong>: la variación es negativa y consistente en todos los pasos (-1.6, -1.6, -1.7, -1.8). Y el constraint físico: el ΔP baja 6.4 bar en 5 minutos mientras el gas lift se mantiene estable — esa relación no debería moverse así. Un threshold simple no lo vería. El sistema de detección por ventana temporal, sí.
+      </div>
+    </div>
+    <div class="disclaimer" style="align-self:start">
+      El 72% es <strong>event-based</strong> y testeado exclusivamente con datos reales — no con simulaciones. Es una métrica más honesta y más difícil de lograr que el accuracy por muestra que reporta la literatura académica.
+    </div>
+  </div>
+</section>
+
+<!-- ═══ S4: CASO 1 — WATER NETWORKS ═══ -->
+<section class="section" id="s4">
+  <div class="sec-counter">04 / 10 — Caso de estudio 1 / 3</div>
+  <h2 style="margin-bottom:6px">Detección de fugas en redes de distribución de agua</h2>
+  <p style="font-size:13px;color:var(--w60);margin-bottom:28px">Dataset LeakDB — Hanoi_CMH — Red de distribución de referencia académica</p>
+  <div class="two-col-start">
+    <div>
+      <div class="case-card" style="margin-bottom:16px">
+        <div class="case-tag">El problema</div>
+        <div class="case-title">Las fugas en redes de agua son invisibles hasta que son grandes</div>
+        <div class="case-desc">Una fuga pequeña en un nodo de la red no dispara ninguna alarma individual. Las presiones bajan levemente en varios puntos al mismo tiempo — un patrón multivariado que ningún operador monitorea manualmente en tiempo real.</div>
+      </div>
+      <div class="case-card">
+        <div class="case-tag">Qué hizo el sistema</div>
+        <div class="case-title">Detección usando únicamente presiones y caudales por nodo</div>
+        <div class="case-desc">El mismo pipeline que se usa en pozos de petróleo — sin modificaciones de arquitectura. El sistema aprendió el comportamiento normal de la red y detectó cuando las relaciones entre nodos se desviaron del patrón aprendido.</div>
+        <div class="case-metrics" style="margin-top:16px">
+          <div class="case-metric"><div class="case-metric-num">SCADA</div><div class="case-metric-label">Única fuente de datos</div></div>
+          <div class="case-metric"><div class="case-metric-num">0</div><div class="case-metric-label">Sensores nuevos</div></div>
+          <div class="case-metric"><div class="case-metric-num">L1+L2</div><div class="case-metric-label">Capas activas</div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:16px">Por qué es relevante para Petrocuyo</h3>
+      <div class="step-item">
+        <div class="step-num">→</div>
+        <div><div class="step-title">El principio físico es el mismo</div><div class="step-desc">Una fuga en una red de agua altera presiones y caudales en nodos adyacentes. Una anomalía en una línea de proceso altera las relaciones entre sensores upstream y downstream. El sistema detecta esa ruptura de patrón en ambos casos.</div></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">→</div>
+        <div><div class="step-title">Transferibilidad demostrada</div><div class="step-desc">Agua y petróleo son dominios completamente distintos. El mismo pipeline funcionó en ambos sin cambiar la arquitectura. Eso es lo que hace al sistema aplicable a cualquier proceso con datos SCADA.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ S5: CASO 2 — WIND TURBINES ═══ -->
+<section class="section" id="s5">
+  <div class="sec-counter">05 / 10 — Caso de estudio 2 / 3</div>
+  <h2 style="margin-bottom:6px">Detección de fallas en turbinas eólicas</h2>
+  <p style="font-size:13px;color:var(--w60);margin-bottom:28px">Dataset Wind Turbine SCADA — Awesome Industrial Datasets</p>
+  <div class="two-col-start">
+    <div>
+      <div class="case-card" style="margin-bottom:16px">
+        <div class="case-tag">El problema</div>
+        <div class="case-title">Fallas mecánicas graduales que no disparan alarmas individuales</div>
+        <div class="case-desc">El desgaste de componentes en turbinas eólicas — rodamientos, generador, caja de engranajes — se manifiesta como una desviación progresiva en la relación entre velocidad del viento, potencia generada y temperatura de los componentes. Ningún sensor individual lo captura solo.</div>
+      </div>
+      <div class="case-card">
+        <div class="case-tag">Qué hizo el sistema</div>
+        <div class="case-title">Fallas en componentes mecánicos usando potencia, temperatura y velocidad del rotor</div>
+        <div class="case-desc">El sistema detectó patrones de degradación antes de que los sistemas de monitoreo convencionales emitieran alarma. Las features derivadas — ratios potencia/viento, deltas de temperatura — fueron las señales clave.</div>
+        <div class="case-metrics" style="margin-top:16px">
+          <div class="case-metric"><div class="case-metric-num">3</div><div class="case-metric-label">Tipos de sensores</div></div>
+          <div class="case-metric"><div class="case-metric-num">Grad.</div><div class="case-metric-label">Detección progresiva</div></div>
+          <div class="case-metric"><div class="case-metric-num">L1+L2</div><div class="case-metric-label">Capas activas</div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:16px">Lo que esto demuestra</h3>
+      <div class="step-item">
+        <div class="step-num">→</div>
+        <div><div class="step-title">Detección de degradación gradual</div><div class="step-desc">Las fallas mecánicas no son eventos instantáneos — son procesos. El sistema de alarmas escalonadas con histéresis (ALTA/MEDIA/BAJA) fue diseñado específicamente para capturar señales débiles pero persistentes antes de que escalen.</div></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">→</div>
+        <div><div class="step-title">Aplicable a cualquier activo rotativo</div><div class="step-desc">Compresores, bombas, motores, ventiladores. Si tiene sensores de temperatura, vibración, presión o potencia, el sistema puede aprender qué es operación normal y detectar cuando algo empieza a cambiar.</div></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">→</div>
+        <div><div class="step-title">Contexto operacional obtenido de literatura</div><div class="step-desc">El sistema es agnóstico al dominio, pero necesita entender qué historia cuentan los datos. Si no hay un experto disponible, el pipeline busca literatura científica sobre el tipo de activo y documenta los enfoques de detección conocidos como referencia para calibrar el sistema.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ S6: CASO 3 — PETROBRAS ═══ -->
+<section class="section" id="s6">
+  <div class="sec-counter">06 / 10 — Caso de estudio 3 / 3</div>
+  <h2 style="margin-bottom:6px">Detección de anomalías en pozos offshore</h2>
+  <p style="font-size:13px;color:var(--w60);margin-bottom:24px">Dataset público Petrobras 3W — benchmark académico peer-reviewed, datos reales de SCADA</p>
+  <div class="two-col-start">
+    <div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+        <div class="card" style="text-align:center"><div class="card-big">72%</div><div class="card-label">Precisión en detección</div></div>
+        <div class="card" style="text-align:center"><div class="card-big">2.228</div><div class="card-label">Instancias de eventos</div></div>
+        <div class="card" style="text-align:center"><div class="card-big">27</div><div class="card-label">Variables físicas</div></div>
+        <div class="card" style="text-align:center"><div class="card-big">9</div><div class="card-label">Tipos de anomalías</div></div>
+      </div>
+      <div class="disclaimer">
+        El 72% es event-based y testeado exclusivamente con datos reales — no con simulaciones. Es una métrica más honesta y más difícil de lograr que el accuracy por muestra que reporta la literatura.
+      </div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:14px">Los 9 tipos de anomalías detectadas</h3>
+      <div style="display:flex;flex-direction:column;gap:0">
+        <div style="display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--w08);font-size:11px"><div style="width:20px;color:var(--w30);flex-shrink:0;font-weight:700">1</div><div><span style="color:var(--white);font-weight:600">BSW abrupto</span><span style="color:var(--w60)"> — entrada de agua/arena al pozo</span></div></div>
+        <div style="display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--w08);font-size:11px"><div style="width:20px;color:var(--w30);flex-shrink:0;font-weight:700">2</div><div><span style="color:var(--white);font-weight:600">Cierre DHSV</span><span style="color:var(--w60)"> — válvula de seguridad downhole</span></div></div>
+        <div style="display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--w08);font-size:11px"><div style="width:20px;color:var(--w30);flex-shrink:0;font-weight:700">3</div><div><span style="color:var(--white);font-weight:600">Severe slugging</span><span style="color:var(--w60)"> — pulsos bifásicos en el riser</span></div></div>
+        <div style="display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--w08);font-size:11px"><div style="width:20px;color:var(--w30);flex-shrink:0;font-weight:700">4</div><div><span style="color:var(--white);font-weight:600">Inestabilidad de flujo</span><span style="color:var(--w60)"> — oscilaciones moderadas</span></div></div>
+        <div style="display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--w08);font-size:11px"><div style="width:20px;color:var(--w30);flex-shrink:0;font-weight:700">5</div><div><span style="color:var(--white);font-weight:600">Pérdida de productividad</span><span style="color:var(--w60)"> — caída abrupta de caudal</span></div></div>
+        <div style="display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--w08);font-size:11px"><div style="width:20px;color:var(--w30);flex-shrink:0;font-weight:700">6</div><div><span style="color:var(--white);font-weight:600">Restricción choke (rápida)</span><span style="color:var(--w60)"> — obstrucción súbita</span></div></div>
+        <div style="display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--w08);font-size:11px"><div style="width:20px;color:var(--w30);flex-shrink:0;font-weight:700">7</div><div><span style="color:var(--white);font-weight:600">Scaling choke (gradual)</span><span style="color:var(--w60)"> — depósito progresivo de minerales</span></div></div>
+        <div style="display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--w08);font-size:11px"><div style="width:20px;color:var(--w30);flex-shrink:0;font-weight:700">8</div><div><span style="color:var(--white);font-weight:600">Hidrato línea producción</span><span style="color:var(--w60)"> — cristales gas+agua tapan el flujo</span></div></div>
+        <div style="display:flex;gap:12px;padding:8px 0;font-size:11px"><div style="width:20px;color:var(--w30);flex-shrink:0;font-weight:700">9</div><div><span style="color:var(--white);font-weight:600">Hidrato línea servicio</span><span style="color:var(--w60)"> — igual en línea de inyección</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ S7: DIFERENCIAL ═══ -->
+<section class="section" id="s7">
+  <div class="sec-counter">07 / 10 — Diferencial</div>
+  <h2 style="margin-bottom:6px">Qué hace distinto al sistema</h2>
+  <p style="font-size:13px;color:var(--w60);margin-bottom:24px">Comparado con balance de masas u otros enfoques de monitoreo convencional</p>
+  <div style="background:var(--w08);border:1px solid var(--w15)">
+    <div class="diff-row diff-header">
+      <div class="diff-cell">Balance de masas / Monitoreo convencional</div>
+      <div class="diff-cell vorntec">Sistema VÖRNTEC</div>
+    </div>
+    <div class="diff-row">
+      <div class="diff-cell">Detecta cuando un sensor supera un umbral fijo</div>
+      <div class="diff-cell vorntec">Detecta cuando el comportamiento multivariado se desvía del patrón normal de esa instalación</div>
+    </div>
+    <div class="diff-row">
+      <div class="diff-cell">El umbral es global — no cambia según el régimen operacional</div>
+      <div class="diff-cell vorntec">Los umbrales se calibran por régimen: lo que es normal con choke al 50% es distinto al 80%</div>
+    </div>
+    <div class="diff-row">
+      <div class="diff-cell">No detecta degradación gradual — solo valores fuera de rango</div>
+      <div class="diff-cell vorntec">Sistema de alarmas ALTA/MEDIA/BAJA con histéresis: captura señales débiles pero persistentes</div>
+    </div>
+    <div class="diff-row">
+      <div class="diff-cell">Requiere definir manualmente qué constituye una anomalía</div>
+      <div class="diff-cell vorntec">Aprende qué es normal desde los datos — sin necesidad de ejemplos de fallas</div>
+    </div>
+    <div class="diff-row">
+      <div class="diff-cell">Genera alarmas binarias (normal / falla)</div>
+      <div class="diff-cell vorntec">Genera score continuo de anomalía + clasificación del tipo si hay datos etiquetados</div>
+    </div>
+    <div class="diff-row">
+      <div class="diff-cell">Específico del dominio — requiere re-ingeniería para otro proceso</div>
+      <div class="diff-cell vorntec">Mismo pipeline funcionó en agua, eólica y oil & gas sin cambiar la arquitectura</div>
+    </div>
+    <div class="diff-row" style="border-bottom:none">
+      <div class="diff-cell">Evalúa cada muestra aisladamente</div>
+      <div class="diff-cell vorntec">Evalúa por evento — métricas industrialmente honestas, no infladas por muestras individuales</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ S8: PIPELINE DE IMPLEMENTACIÓN ═══ -->
+<section class="section" id="s8">
+  <div class="two-col-start">
+    <div>
+      <div class="sec-counter">08 / 10 — Pipeline</div>
+      <h2>Cómo se implementa en una operación nueva</h2>
+      <p style="font-size:13px;color:var(--w60);margin:8px 0 24px">El sistema es agnóstico al dominio, pero sigue un pipeline estructurado en 6 fases. No se requiere ser experto en el proceso — el contexto operacional se construye con el equipo técnico del cliente.</p>
+      <div style="background:var(--w08);border-left:3px solid var(--w30);padding:14px 18px;font-size:12px;color:var(--w80);line-height:1.7">
+        <strong style="color:var(--white)">Sin datos de fallas históricos.</strong> Si no hay ejemplos de anomalías previas, el sistema se calibra con datos de operación normal y se ajusta durante las primeras semanas de monitoreo. La capa supervisada es opcional — el sistema detecta con L1 y L2 solos.
+      </div>
+    </div>
+    <div>
+      <div class="step-item">
+        <div class="step-num" style="font-size:16px;color:var(--w60);width:28px">1</div>
+        <div><div class="step-title">EDA y contexto operacional</div><div class="step-desc">Entender qué sensores están disponibles, cuáles tienen ruido conocido, qué variables son de estado de válvulas. Si hay datos de anomalías previas, el sistema busca literatura científica sobre el caso y documenta los enfoques conocidos como referencia.</div></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num" style="font-size:16px;color:var(--w60);width:28px">2</div>
+        <div><div class="step-title">Normalización y preparación de sets</div><div class="step-desc">Se identifican los regímenes operativos desde los datos y se normaliza por régimen. El split train/validación/test respeta el orden temporal — no se mezcla el futuro con el pasado.</div></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num" style="font-size:16px;color:var(--w60);width:28px">3</div>
+        <div><div class="step-title">Entrenamiento del Baseline Estadístico</div><div class="step-desc">Se calibra con los datos de operación normal del set de entrenamiento. Define las reglas de z-score, persistencia y constraints físicos para ese proceso específico.</div></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num" style="font-size:16px;color:var(--w60);width:28px">4</div>
+        <div><div class="step-title">Entrenamiento y selección del modelo no supervisado</div><div class="step-desc">Se entrenan múltiples modelos (Isolation Forest, One-Class SVM, LSTM Autoencoder) y se selecciona el mejor por event_f1 — cuántos eventos reales fueron detectados, no cuántas muestras individuales.</div></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num" style="font-size:16px;color:var(--w60);width:28px">5</div>
+        <div><div class="step-title">Clasificación supervisada (si hay datos etiquetados)</div><div class="step-desc">Opcional. Se entrenan modelos supervisados con datos reales, simulados y trazados por expertos. El testeo final se hace exclusivamente con datos reales.</div></div>
+      </div>
+      <div class="step-item" style="border-bottom:none">
+        <div class="step-num" style="font-size:16px;color:var(--w60);width:28px">6</div>
+        <div><div class="step-title">Ajuste y testeo de monitoreo punta a punta</div><div class="step-desc">Se prueba el sistema completo — desde la ventana cruda hasta la alerta — verificando que el pipeline integrado funciona como monitoreo continuo sobre datos reales de esa operación.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ S9: PROPUESTA ═══ -->
+<section class="section" id="s9">
+  <div class="two-col-start">
+    <div>
+      <div class="sec-counter">09 / 10 — Propuesta</div>
+      <h2>Piloto de validación — 3 meses, sin cargo</h2>
+      <p style="font-size:13px;color:var(--w60);margin:8px 0 20px">El objetivo es identificar un caso de negocio concreto donde el sistema aporte valor real. Lo definimos juntos antes de arrancar.</p>
+      <div class="pilot-kpis">
+        <div class="kpi"><div class="kpi-num">3</div><div class="kpi-label">Meses de piloto</div></div>
+        <div class="kpi"><div class="kpi-num">$0</div><div class="kpi-label">Costo para Petrocuyo</div></div>
+        <div class="kpi"><div class="kpi-num">0</div><div class="kpi-label">Sensores nuevos</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="contrib-block">
+          <div class="cb-header">Petrocuyo aporta</div>
+          <div class="cb-item"><span class="cb-bullet">→</span><span>Datos históricos SCADA del proceso elegido</span></div>
+          <div class="cb-item"><span class="cb-bullet">→</span><span>Conocimiento operacional del equipo técnico</span></div>
+          <div class="cb-item"><span class="cb-bullet">→</span><span>Contexto sobre anomalías históricas conocidas</span></div>
+        </div>
+        <div class="contrib-block">
+          <div class="cb-header">VÖRNTEC aporta</div>
+          <div class="cb-item"><span class="cb-bullet">→</span><span>Sistema completo: ingesta, entrenamiento y monitoreo</span></div>
+          <div class="cb-item"><span class="cb-bullet">→</span><span>Todo el trabajo técnico durante 3 meses</span></div>
+          <div class="cb-item"><span class="cb-bullet">→</span><span>Reporte final documentado con resultados</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin-bottom:16px">Cronograma</h3>
+      <div class="step-item">
+        <div class="step-num" style="font-size:18px;width:52px;color:var(--w60)">MES 1</div>
+        <div><div class="step-title">Ingesta y diagnóstico de datos</div><div class="step-desc">Entendemos la calidad, estructura y cobertura de los datos del proceso elegido. Identificamos regímenes operativos y definimos el alcance real del piloto.</div></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num" style="font-size:18px;width:52px;color:var(--w60)">MES 2</div>
+        <div><div class="step-title">Entrenamiento y calibración</div><div class="step-desc">El sistema aprende el comportamiento normal de esa instalación específica. Calibramos umbrales con el equipo técnico de Petrocuyo.</div></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num" style="font-size:18px;width:52px;color:var(--w60)">MES 3</div>
+        <div><div class="step-title">Validación y reporte</div><div class="step-desc">Corremos detección sobre el período histórico. Validamos contra eventos conocidos. Entregamos reporte documentado con conclusiones y recomendaciones.</div></div>
+      </div>
+      <div style="margin-top:16px;background:var(--w08);border-left:3px solid var(--w30);padding:14px 18px;font-size:12px;color:var(--w80);line-height:1.7">
+        <strong style="color:var(--white)">Mínimo tiempo del equipo de Petrocuyo.</strong> El trabajo técnico lo llevamos nosotros. Lo que necesitamos es acceso a los datos y un punto de contacto para contextualizar los resultados. Adjuntamos un documento con la especificación exacta de qué datos necesitamos.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ S10: CTA + FAQ ═══ -->
+<section class="section" id="s10">
+  <div class="two-col-start">
+    <div>
+      <div class="sec-counter">10 / 10 — Preguntas frecuentes</div>
+      <h2 style="margin-bottom:20px">Preguntas frecuentes</h2>
+      <div class="faq-item">
+        <div class="faq-q">¿Qué pasa si no tenemos datos de anomalías históricas?</div>
+        <div class="faq-a">No es un problema. Los modelos no supervisados se calibran únicamente con datos de operación normal. En lugar de optimizar contra ejemplos de falla, se define el threshold probando distintos percentiles — P80, P85, P90, P95 — evaluando cuál produce la cantidad de alertas operacionalmente razonable.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">¿Nuestros datos SCADA no están prolijos — es un bloqueante?</div>
+        <div class="faq-a">No. El diagnóstico de calidad de datos es parte del Mes 1 del piloto. Saber qué sensores tienen ruido conocido, qué períodos son operación normal vs mantenimiento, y qué valores son físicamente imposibles es parte del trabajo que hacemos juntos al inicio.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">¿Impacto en la operación?</div>
+        <div class="faq-a">Ninguno. El sistema es exclusivamente de lectura. No escribe, no controla, no interfiere con ningún proceso en curso. Solo necesita acceso a datos históricos de sensores.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">¿Confidencialidad de los datos?</div>
+        <div class="faq-a">Los datos no salen de un entorno acordado. El modelo corre sobre la infraestructura que Petrocuyo defina. No necesitamos acceso a sistemas de control.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">¿Qué pasa si el sistema no detecta nada?</div>
+        <div class="faq-a">Es un resultado válido. Significa que los eventos no dejan huella distinguible en los datos disponibles con la resolución actual. Lo documentamos y lo entendemos juntos — también eso tiene valor diagnóstico.</div>
+      </div>
+    </div>
+    <div>
+      <div class="cta-headline">El objetivo de esta reunión</div>
+      <p class="cta-sub">Identificar un proceso o activo donde el sistema pueda aportar valor real y definir el alcance del piloto.</p>
+      <div class="cta-opt"><div class="cta-opt-icon">◎</div><span>Reunión técnica — virtual o presencial en Ensenada</span></div>
+      <div class="cta-opt"><div class="cta-opt-icon">📄</div><span>Adjuntamos especificación de datos requeridos</span></div>
+      <div style="margin-top:20px">
+        <div class="cred-item"><div class="cred-icon">N</div><div><div class="cred-label">Parte de</div><div class="cred-val">NVIDIA Inception Program</div></div></div>
+        <div class="cred-item"><div class="cred-icon">B</div><div><div class="cred-label">Respaldados por</div><div class="cred-val">Bethnal Green Ventures — London</div></div></div>
+        <div class="cred-item"><div class="cred-icon">✓</div><div><div class="cred-label">Validado en</div><div class="cred-val">Oil & Gas · Eólica · Redes de Agua</div></div></div>
+        <div class="cred-item"><div class="cred-icon">⬡</div><div><div class="cred-label">Advisors</div><div class="cred-val">Ex-PAE · Ex-PECOM · IPCC Nobel Winners</div></div></div>
+      </div>
+      <div class="cta-footer"><div class="cf-logo">VÖRNTEC</div><div class="cf-url">vorntec.com</div></div>
+    </div>
+  </div>
+</section>
+
+<script>
+const sections = document.querySelectorAll('.section');
+const dotsContainer = document.getElementById('navDots');
+const total = sections.length;
+
+sections.forEach((_, i) => {
+  const dot = document.createElement('div');
+  dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+  dot.addEventListener('click', () => sections[i].scrollIntoView({ behavior: 'smooth' }));
+  dotsContainer.appendChild(dot);
+});
+
+const dots = document.querySelectorAll('.nav-dot');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const idx = Array.from(sections).indexOf(entry.target);
+      dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+    }
+  });
+}, { threshold: 0.5 });
+sections.forEach(s => observer.observe(s));
+
+const fadeTargets = ['.hero-title','.hero-sub','.hero-pills','.card','.sec-counter','h2','h3','.flow-node','.stat-block','.disclaimer','.case-card','.step-item','.faq-item','.kpi','.contrib-block','.cred-item','.cta-headline','.cta-sub','.cta-opt','.diff-row'];
+sections.forEach(section => {
+  section.querySelectorAll(fadeTargets.join(',')).forEach((el, i) => {
+    el.classList.add('fade-in');
+    const delay = Math.min(i, 5);
+    if (delay > 0) el.classList.add('delay-' + delay);
+  });
+});
+
+const fadeObs = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) { entry.target.classList.add('visible'); fadeObs.unobserve(entry.target); }
+  });
+}, { threshold: 0.1, rootMargin: '0px 0px -30px 0px' });
+document.querySelectorAll('.fade-in').forEach(el => fadeObs.observe(el));
+</script>
+</body>
+</html>
